@@ -17,6 +17,13 @@ class AirQuality {
     this.fetchedAt = null;
     this.message = null;
   }
+  // AirKorea publishes each hourly measurement roughly 15-20 minutes after the hour.
+  async refreshIfDue(now) {
+    const expected = Math.floor((now - 20 * 60000) / HOUR) * HOUR;
+    const latest = this.rows.at(-1)?.ms;
+    if (latest != null && latest >= expected && !this.failed) return;
+    return this.refresh(now);
+  }
   async refresh(now) {
     if (this.config.demo) return;
     if (!this.config.airKey || !this.config.airStation) {
@@ -41,9 +48,11 @@ class AirQuality {
       if (!rows.length) throw new Error();
       this.rows = rows.sort((a,b) => a.ms-b.ms);
       this.fetchedAt = now;
+      this.failed = false;
       const latest = this.rows.at(-1);
       this.message = latest.pm25 == null || latest.pm10 == null ? '측정소의 일부 미세먼지 값이 없습니다.' : null;
     } catch {
+      this.failed = true;
       this.message = '에어코리아 조회에 실패했습니다.';
     }
   }
@@ -66,6 +75,9 @@ function outdoorReport(data, publishedAt, air, now = Date.now()) {
     Object.assign(dest, {temp:row.temp, humidity:row.humidity, precipitationProb:row.precipitationProb});
     if (demo) Object.assign(dest, {pm25:row.pm25, pm10:28});
   }
+  // Past hours show observations only: a probability of rain is meaningless for an hour that has passed.
+  for (const [ms, row] of slots) if (ms < currentHour) row.precipitationProb = null;
+  // Observations replace the forecast for past hours and, once published (HH:40), the current hour.
   for (const row of data.observations) {
     Object.assign(slot(Date.parse(row.time)), {temp:row.temp, humidity:row.humidity});
   }

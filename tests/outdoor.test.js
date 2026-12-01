@@ -47,10 +47,11 @@ test('live report combines independent sources, preserves zeros and never foreca
   assert.equal(d.message,null);
   assert.deepEqual(d.hourly.map(r=>r.pm25),[null,null,0,null,null]);
   assert.equal(d.hourly[1].pm10,null);
+  // AirKorea is asked again only when the next hourly measurement is due (HH:20), so retry an hour later.
   failAir=true;
-  await w.refresh(now+60000);
-  assert.equal(w.outdoor(now+60000).pm10,24);
-  assert.match(w.outdoor(now+60000).message,/에어코리아/);
+  await w.refresh(now+hour);
+  assert.equal(w.outdoor(now+hour).pm10,24);
+  assert.match(w.outdoor(now+hour).message,/에어코리아/);
   assert.equal(w.outdoor(now+3*hour+1).stale,true);
 });
 
