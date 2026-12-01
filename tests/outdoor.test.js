@@ -35,7 +35,7 @@ test('live report combines independent sources, preserves zeros and never foreca
         {dataTime:'2026-11-18 13:00',pm25Value:'-',pm10Value:'11',pm10Flag:'점검및교정'}]);
     }
     if (url.pathname.endsWith('getUltraSrtNcst')) return response([{category:'T1H',obsrValue:'12'},{category:'REH',obsrValue:'50'}]);
-    return response(['1400','1500','1600'].flatMap(fcstTime=>['TMP','REH','POP'].map((category,i)=>({
+    return response(['1400','1500','1600','1700'].flatMap(fcstTime=>['TMP','REH','POP'].map((category,i)=>({
       category,fcstTime,fcstDate:'20261118',fcstValue:['18','60','0'][i]}))));
   });
   await w.refresh(now);
@@ -47,6 +47,17 @@ test('live report combines independent sources, preserves zeros and never foreca
   assert.equal(d.message,null);
   assert.deepEqual(d.hourly.map(r=>r.pm25),[null,null,0,null,null]);
   assert.equal(d.hourly[1].pm10,null);
+  const currentHour = Math.floor(now / hour) * hour;
+  const beforeNextRelease = w.outdoor(currentHour + hour + 5 * 60000);
+  const particlesAt = (report, offset) => {
+    const row = report.hourly.find(r => r.time === iso(currentHour + offset * hour));
+    return [row.pm25, row.pm10];
+  };
+  assert.deepEqual(particlesAt(beforeNextRelease, 0), [0, 24]);
+  assert.deepEqual(particlesAt(beforeNextRelease, 1), [0, 24]);
+  assert.deepEqual(particlesAt(beforeNextRelease, 2), [null, null]);
+  const beforeExpiredSample = w.outdoor(currentHour + 3 * hour + 1);
+  assert.deepEqual(particlesAt(beforeExpiredSample, 3), [null, null]);
   // AirKorea is asked again only when the next hourly measurement is due (HH:20), so retry an hour later.
   failAir=true;
   await w.refresh(now+hour);
