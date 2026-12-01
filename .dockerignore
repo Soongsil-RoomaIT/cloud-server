@@ -1,0 +1,13 @@
+**
+!Dockerfile
+!package.json
+!package-lock.json
+!src/
+!src/**
+!database/
+!database/**
+!public/
+!public/**
+!model/
+!model/window-requirements.txt
+!model/window_recommendation.py

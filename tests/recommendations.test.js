@@ -62,3 +62,42 @@ test('database recommendation history, rejection, stale settings and atomic roll
   assert.equal((await request('/rec-1/revert', 'POST')).status, 409);
   assert.equal((await store.load()).settings.humidityOn, 73);
 });
+
+test('window recommendation uses the model result and sends no device command', async t => {
+  const { service, request } = await fixture(t);
+  const hour = Math.floor(Date.now() / 3600000) * 3600000;
+  const forecastAt = new Date(hour + 3600000).toISOString();
+  const hourly = [{ time: forecastAt, humidity: 62, precipitationProb: 60 }];
+  service.weather.current = () => ({ stale: false, weather: hourly });
+  service.weather.airQuality = () => ({ pm25: 12, pm10: 24 });
+
+  const payloads = [];
+  service.windowModel = async payload => {
+    payloads.push(payload);
+    return { action: 'CLOSE', reason: 'RAIN_FORECAST', precipitationProb: 60, threshold: 60, forecastAt };
+  };
+
+  assert.deepEqual(await request('/window'), { status: 200, data: null });
+  await service.ingest('status', { online: true, offlineMode: false });
+  await service.ingest('devices', { id: 'window-1', state: 'OPEN', updatedAt: new Date().toISOString() });
+  await service.ingest('sensors', { humidity: 55, temperature: 23, gasDetected: false, measuredAt: new Date().toISOString() });
+  assert.deepEqual(await request('/window'), {
+    status: 200,
+    data: { deviceId: 'window-1', action: 'CLOSE', reason: 'RAIN_FORECAST', precipitationProb: 60, threshold: 60, forecastAt },
+  });
+  assert.equal(payloads[0].indoor.humidity, 55);
+  assert.deepEqual(payloads[0].outdoor, { stale: false, hourly, pm25: 12, pm10: 24 });
+  assert.equal(payloads[0].window.state, 'OPEN');
+  assert.deepEqual(service.state.commands, []);
+  assert.deepEqual((await request()).data, []);
+
+  service.windowModel = async () => ({ action: 'HOLD', reason: 'WINDOW_MODEL_RECOMMENDATION' });
+  assert.deepEqual((await request('/window')).data, {
+    deviceId: 'window-1', action: 'HOLD', reason: 'WINDOW_MODEL_RECOMMENDATION',
+  });
+  service.windowModel = async () => { throw new Error('missing model'); };
+  assert.equal((await request('/window')).status, 503);
+
+  await service.ingest('sensors', { gasDetected: true, measuredAt: new Date().toISOString() });
+  assert.equal((await request('/window')).data, null);
+});

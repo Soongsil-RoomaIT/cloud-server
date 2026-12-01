@@ -47,6 +47,7 @@ npm start
 | GET | `/api/outdoor` | 외기 온습도·강수확률·PM2.5·PM10, 발표/조회 시각, 전후 2시간 자료 |
 | GET | `/api/forecast` | 1시간 뒤 실내 습도·온도 예측. 모델 준비 중에는 빈 metrics와 안내 문구 |
 | GET | `/api/recommendations` | 저장된 기준값 추천 이력 |
+| GET | `/api/recommendations/window` | 창문 개폐 모델의 현재 추천 (`OPEN`, `CLOSE`, `HOLD`), 준비 중이면 `null` |
 | POST | `/api/recommendations/:id/apply`, `/reject`, `/revert` | 기준값 추천 적용·거절·되돌리기. 중복 처리 시 409 |
 | POST | `/api/decisions/:id/approve`, `/reject` | 추천 승인·거절 |
 | GET, PUT | `/api/automation` | 전체 스위치, 규칙별 기준값·사용 여부 조회와 수정 |
@@ -57,11 +58,23 @@ npm start
 
 예측 모델이 완성되면 모델 실행 측에서 PostgreSQL의 `prediction` 테이블에 계산 시각(`generated_at`), 모델 버전(`model_version`), 예측 기반 제어 사용 여부(`control_enabled`), 지표 배열(`metrics`)을 한 행으로 저장합니다. 각 지표에는 `metric`(humidity 또는 temperature), `predicted`, `baseline`, `actual`, `mae`, `baselineMae`를 넣습니다. 미확정 수치는 null입니다. API는 가장 최근 행을 반환하고, 연결 중인 WebSocket에는 기본 15초마다 변경을 확인해 같은 형식의 `forecast.update`를 보냅니다.
 
-기준값 추천의 조회·적용·거절·되돌리기는 기존 API를 사용합니다. SAD v1.4의 환경 데이터 기반 추천 계산 방식은 팀 설계가 진행 중입니다.
+`GET /api/recommendations/window`은 현재 센서값, 창문 상태, 외기 예보를 창문 개폐 모델에 전달합니다. 열린 창문의 현재부터 2시간 뒤까지 예보 중 강수확률이 60% 이상이면 모델 결과에 닫기 규칙을 적용하고 그 확률과 시각을 반환합니다. MQ-2 상태, 창문 상태, 예보가 유효해야 하며, 작동 명령 대신 화면에 추천을 표시합니다. 저장된 제습기 등 기준값 추천의 조회·적용·거절·되돌리기는 기존 API를 사용합니다.
 
 기본 자동제어 기준은 습도 70% 초과·60% 미만, 온도 30°C 초과, 외기 PM2.5 35·PM10 80 µg/m³ 초과 및 향후 2시간 강수확률 60%입니다. 환기에는 실내보다 낮은 외기 습도와 정상 외기 미세먼지가 필요합니다. 알려진 외기 조건 때문에 환기가 막히고 실내 습도가 높으면 제습기를 켭니다. 환기를 위해 열린 창문은 습도 규칙으로 다시 닫기 전에 30분간 유지합니다. 외기 미세먼지 악화에 따른 닫기는 이 시간과 별도로 판단합니다.
 
 엣지는 현관문 타이머와 가스 감지 시 창문 LED 열기를 맡습니다. 클라우드는 예약 시각을 표시하고 가스 감지·해제 이벤트를 Gateway 알림으로 전달합니다. 활성 감지 상태는 값이 `null`이 되어도 유지되며 이후의 해제 신호로 해제됩니다.
+
+### 창문 개폐 추천 모델 실행
+
+```powershell
+.\.venv\Scripts\python.exe model\window_recommendation.py train --demo
+```
+
+로컬 실행 시 `model/window-requirements.txt`의 Python 패키지를 설치하고 `.env`에서 `WINDOW_PYTHON`에 Python 실행 경로를, `WINDOW_MODEL_PATH`에 모델 파일 경로를 지정합니다. 팀 배포에서는 저장소의 `Dockerfile`을 사용합니다. `window_recommendation_demo.joblib`은 모의 데이터로 학습한 시연용 모델입니다.
+
+기록된 센서와 외기 데이터로 학습하려면 `train --data <CSV 경로>`를 사용합니다. CSV 열은 `indoor_temperature`, `indoor_humidity`, `outdoor_humidity`, `outdoor_pm25`, `outdoor_pm10`, `rain_probability_2h`, `gas_detected`, `window_state`입니다. 관측되지 않은 값은 빈 칸으로 두고, 가스 감지 상태에는 `true` 또는 `false`, 창문 상태에는 `OPEN` 또는 `CLOSED`를 사용합니다. 선택 열 `ventilation_hold`는 개방 후 재닫기 보류 여부를 나타냅니다.
+
+`predict --model <모델 경로>`는 JSON을 표준 입력으로 받습니다. `indoor`는 최신 센서 API 객체, `outdoor`는 시간대별 예보가 포함된 외기 API 객체, `window`는 창문 상태 객체입니다. 예전 기록을 재생할 때는 `asOf`에 ISO 시각을 지정합니다. 학습 라벨은 SAD v1.4 규칙으로 생성합니다. MQ-2 감지 시에는 엣지 담당 표시를 반환합니다.
 
 ### 1시간 뒤 실내 온습도 예측 실행
 
