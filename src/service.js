@@ -340,6 +340,10 @@ class RoomService extends EventEmitter {
 
     if (active('humidityLow') && Number.isFinite(indoor.humidity) && indoor.humidity < s.humidityOff) {
       add('dehumidifier-1', 'OFF', '실내 습도', `${indoor.humidity}%`, `${s.humidityOff}% 미만`);
+      // Ventilation reached its goal: close only windows opened by the ventilation rule, not manual ones.
+      if (cloudControlsWindow && this.state.ventilationOpenedAt && !highTemperature) {
+        add('window-1', 'CLOSE', '환기 완료: 실내 습도', `${indoor.humidity}%`, `${s.humidityOff}% 미만`);
+      }
     }
 
     const air = this.weather.airQuality?.(now);

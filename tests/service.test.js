@@ -197,3 +197,28 @@ test('sensor retry recovers latest after insert succeeded but state save failed'
   const r=reading();await assert.rejects(s.ingest('sensors',r));assert.equal(s.latest,null);
   store.save=save;await s.ingest('sensors',r);assert.equal(s.latest.co2,r.co2);
 });
+
+test('ventilation window closes once indoor humidity drops below the off threshold', async () => {
+  const {s} = await fixture();
+  await s.updateSettings({...defaults, enabled:true});
+  await s.ingest('sensors', reading({humidity:75}));
+  const recommendation = s.state.decisions.find(row => row.deviceId === 'window-1');
+  const approved = await s.decide(recommendation.id, true);
+  await s.ingest('ack', {commandId:approved.commandId, status:'EXECUTED', reason:'test', executedAt:new Date().toISOString()});
+  const closes = () => s.proposals(Date.now()).some(p => p.deviceId === 'window-1' && p.action === 'CLOSE');
+  s.latest = reading({humidity:65});
+  assert.equal(closes(), false);
+  s.latest = reading({humidity:59, temperature:31});
+  assert.equal(closes(), false);
+  s.latest = reading({humidity:59});
+  assert.equal(closes(), true);
+  s.state.gasState = { detected: true, at: new Date().toISOString() };
+  assert.equal(closes(), false);
+});
+
+test('dry room does not auto-close a window the user opened', async () => {
+  const {s} = await fixture();
+  await s.ingest('devices', { id: 'window-1', state: 'OPEN', updatedAt: new Date().toISOString() });
+  s.latest = reading({humidity:50});
+  assert.equal(s.proposals(Date.now()).some(p => p.deviceId === 'window-1'), false);
+});
