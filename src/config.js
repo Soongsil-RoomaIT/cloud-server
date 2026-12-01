@@ -23,7 +23,7 @@ function config(env = process.env) {
     heartbeatMs: 15000, edgeTimeoutMs: integer('EDGE_TIMEOUT_MS', 10000),
     commandTimeoutMs: integer('COMMAND_TIMEOUT_MS', 5000),
     airKey: env.AIRKOREA_SERVICE_KEY || '', airStation: env.AIRKOREA_STATION_NAME || '',
-    kmaKey: env.KMA_SERVICE_KEY || '', kmaNx: env.KMA_NX || '60', kmaNy: env.KMA_NY || '127',
+    kmaKey: env.KMA_SERVICE_KEY || '', kmaNx: env.KMA_NX || '59', kmaNy: env.KMA_NY || '125',
   };
   if (!['edge-agent', 'roomait-v1'].includes(result.mqttProtocol)) throw new Error('Invalid MQTT_PROTOCOL');
   if (result.demo && result.databaseUrl) throw new Error('Demo uses isolated memory storage. Clear DATABASE_URL or set DEMO_MODE=false.');

@@ -92,7 +92,7 @@ Cloud Server는 시작 시 계수를 읽고 최근 실내 온습도 2시간을 1
 1. Docker Desktop을 실행한 뒤 `docker compose up -d`로 로컬 PostgreSQL·Mosquitto를 띄웁니다. 이 구성은 localhost 개발 전용입니다.
 2. `.env`에서 `DEMO_MODE=false`, DATABASE_URL, MQTT_URL을 설정합니다. `.env.example`의 예시를 참고합니다. 팀 v1.4 엣지는 `MQTT_PROTOCOL=roomait-v1`, `MQTT_TOPIC_PREFIX=roomcare/room-001`을 사용합니다.
 3. `npm run db:init`, `npm start`를 실행합니다. 실제 모드는 가상 데이터 없이 시작하며, 엣지 측정이 들어오기 전 센서 API는 503입니다.
-4. 기상청 활용 신청 후 **디코딩된** 서비스키와 실제 위치 격자(KMA_NX/NY)를 설정합니다. 기본 60/127은 예시이며 사용자의 위치를 추정한 것이 아닙니다.
+4. 기상청 활용 신청 후 **디코딩된** 서비스키를 `.env`의 `KMA_SERVICE_KEY`에 넣습니다. 기본 격자는 서울 동작구 상도동(`KMA_NX=59`, `KMA_NY=125`)입니다. 기존 `.env`에 좌표가 있으면 이 값으로 갱신하고, 다른 지역에 배포할 때는 해당 지역 격자를 지정합니다. 서버를 재시작한 뒤 `GET /api/outdoor` 응답에서 기온, 습도, 강수확률을 확인합니다. 데모 모드는 예시 날씨를 반환합니다.
 5. 실제 장비를 연결하기 전 팀 연동 문서의 엣지 완료 ACK·인증·Gateway·단일 자동화 소유자 항목을 맞추고 인수시험을 수행합니다.
 
 기상청 데이터는 [단기예보 조회서비스](https://www.data.go.kr/data/15084084/openapi.do)를 사용합니다. 외기 카드의 미세먼지는 [에어코리아 측정소별 실시간 측정정보](https://www.data.go.kr/data/15073861/openapi.do)를 사용합니다. 실행 환경에 `AIRKOREA_SERVICE_KEY`(디코딩 키)와 `AIRKOREA_STATION_NAME`(해당 지역 측정소명)을 설정하세요. 컨테이너로 실행한다면 두 변수도 cloud-server 컨테이너에 전달해야 합니다. 외기 API는 키가 없는 항목에 null과 안내 메시지를 반환합니다. publishedAt은 기상청 예보 발표 시각(대기질만 있을 때는 측정 시각), fetchedAt은 가장 최근 성공한 조회 시각입니다. 어느 출처든 마지막 조회가 3시간을 넘기거나 대기질 측정이 3시간을 넘기면 stale로 표시합니다.
