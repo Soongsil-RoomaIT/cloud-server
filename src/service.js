@@ -197,6 +197,14 @@ class RoomService extends EventEmitter {
       title, type: detected ? 'gas.detected' : 'gas.cleared', data: { deviceId: 'window-1' },
     });
   }
+  reportDoorCloseSignal(at) {
+    // The door servo is not fitted: the edge only signals the close and nothing confirms it (SAD v1.12 2.3).
+    const door = this.device('door-1');
+    if (door.state !== 'OPEN' || at < this.state.doorOpenedAt) return; // closed again, or a stale backlog event
+    this.notify('현관문이 예정 시각이 지나도록 열려 있어 닫기 신호를 보냈습니다. 실제 닫힘은 확인하지 않습니다.', {
+      title: '현관문 닫기 신호를 보냈습니다', type: 'door.close_signal', data: { deviceId: 'door-1' },
+    });
+  }
   gasBlocksClose(id, action) {
     return id === 'window-1' && action === 'CLOSE' && this.state.gasState?.detected === true;
   }

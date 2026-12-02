@@ -28,10 +28,10 @@
 | status | Edge→Cloud | `{online, offlineMode}` |
 | recovery | Edge→Cloud | `{offlineSince, recoveredAt, localActions:[{executedAt,deviceId,state,reason}]}` |
 | ack | Edge→Cloud | `{commandId,status:"EXECUTED"\|"FAILED",reason,executedAt,stateSource?}` |
-| events | Edge→Cloud | 확장 계약에서는 `door_auto_close_scheduled`, `gas_detected`, `gas_cleared` 처리 |
+| events | Edge→Cloud | 확장 계약에서는 `door_auto_close_scheduled`, `door_auto_close_due`, `gas_detected`, `gas_cleared` 처리 |
 | commands | Cloud→Edge | `{commandId,deviceId,action,reason,issuedAt,expiresAt}` |
 
-두 MQTT 모드에서 현관문 예약 이벤트는 `{occurredAt, type:"door_auto_close_scheduled", detail:{autoCloseAt}}` 형식입니다. `occurredAt`은 Unix 초이고 `detail.autoCloseAt`은 Unix 초 또는 ISO 시각입니다. 예약을 취소하면 `null`을 보냅니다. `devices`에서 현관문만 선택 필드 `autoCloseAt`에 ISO 시각 또는 `null`을 보낼 수 있습니다. 조회와 WebSocket은 UTC ISO 시각을 반환합니다.
+두 MQTT 모드에서 현관문 예약 이벤트는 `{occurredAt, type:"door_auto_close_scheduled", detail:{autoCloseAt}}` 형식입니다. `occurredAt`은 Unix 초이고 `detail.autoCloseAt`은 Unix 초 또는 ISO 시각입니다. 예약을 취소하면 `null`을 보냅니다. 문이 열린 채 예정 시각이 지나면 엣지가 `{occurredAt, type:"door_auto_close_due", detail:{autoCloseAt}}`(닫기 신호)를 한 번 보내고, 클라우드는 문이 아직 열려 있으면 "현관문 닫기 신호를 보냈습니다" 알림(`door.close_signal`)을 만듭니다. 문 서보가 없어 실제 닫힘은 확인하지 않습니다(SAD v1.12 2.3). `devices`에서 현관문만 선택 필드 `autoCloseAt`에 ISO 시각 또는 `null`을 보낼 수 있습니다. 조회와 WebSocket은 UTC ISO 시각을 반환합니다.
 
 팀 v1.4는 `MQTT_PROTOCOL=roomait-v1`를 사용합니다. `gasDetected`는 `true`, `false` 또는 `null`입니다. 가스 이벤트는 `events`의 `{occurredAt, type, detail:{}}` 형식으로 오며 `occurredAt`은 Unix 초입니다. 클라우드는 가스 이벤트를 알리고 감지 중 창문 닫기를 막습니다.
 

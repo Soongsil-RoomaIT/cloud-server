@@ -95,3 +95,14 @@ test('idempotency returns first response after completion, survives reload, conf
  await assert.rejects(copy.requestCommand('window-1',{action:'CLOSE'},'key-1'),{status:409});
   assert.throws(()=>copy.requestCommand('window-1',{action:'CLOSE'},'__proto__'));
 });
+test('door close signal from the edge becomes one notification while the door is open', async () => {
+ const {s}=await room('roomait-v1');
+ const opened=Date.now()/1000-40;
+ await handleLegacy(s,'events',{occurredAt:opened,type:'door_opened',detail:{initial:false}});
+ const due={occurredAt:opened+30,type:'door_auto_close_due',detail:{autoCloseAt:new Date((opened+30)*1000).toISOString()}};
+ await handleLegacy(s,'events',due);await handleLegacy(s,'events',due);
+ assert.deepEqual(s.state.notifications.map(n=>[n.title,n.data.type,n.data.deviceId]),[['현관문 닫기 신호를 보냈습니다','door.close_signal','door-1']]);
+ await handleLegacy(s,'events',{occurredAt:opened+35,type:'door_closed',detail:{initial:false}});
+ await handleLegacy(s,'events',{...due,occurredAt:opened+36});
+ assert.equal(s.state.notifications.length,1);
+});

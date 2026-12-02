@@ -9,6 +9,8 @@ function unix(value) {
 }
 
 const doorScheduleType = 'door_auto_close_scheduled';
+// Edge counted the open-door timer to the end: the closing signal (SAD v1.12 2.3, ADR-010).
+const doorDueType = 'door_auto_close_due';
 const gasEventTypes = new Set(['gas_detected', 'gas_cleared']);
 
 function scheduledClose(detail, occurredAt) {
@@ -72,6 +74,8 @@ function handleLegacy(service, kind, payload, packet = {}) {
       service.reportGasEvent(event.type === 'gas_detected', at);
     } else if (event.type === doorScheduleType) {
       service.reportDoorSchedule(at, scheduledClose(detail, at));
+    } else if (event.type === doorDueType) {
+      service.reportDoorCloseSignal(at);
     } else if (['door_opened','door_closed'].includes(event.type)) {
       const target=event.type==='door_opened'?'OPEN':'CLOSED';service.applyDevice(service.device('door-1'),target,at);
       const c=state.commands.find(c=>c.deviceId==='door-1'&&c.status==='PENDING'&&c.action==='CLOSE'&&at>=c.createdAt&&at<=c.expiresAt);
@@ -92,4 +96,4 @@ function handleLegacy(service, kind, payload, packet = {}) {
   });
 }
 
-module.exports = { handleLegacy, commandForEdge, doorScheduleType, gasEventTypes };
+module.exports = { handleLegacy, commandForEdge, doorScheduleType, doorDueType, gasEventTypes };

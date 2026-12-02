@@ -1,5 +1,5 @@
 const mqtt = require('mqtt');
-const { handleLegacy, commandForEdge, doorScheduleType, gasEventTypes } = require('./edge-agent-adapter');
+const { handleLegacy, commandForEdge, doorScheduleType, doorDueType, gasEventTypes } = require('./edge-agent-adapter');
 
 class DemoTransport {
   constructor(service) { this.service = service; this.connected = false; this.paused = false; this.timers = new Set(); }
@@ -60,7 +60,7 @@ class MqttTransport {
         handleLegacy(this.service,kind,payload,packet).catch(()=>{this.rejectedMessages++;});return;
       }
       if (kind === 'events') {
-        if (payload?.type === doorScheduleType || gasEventTypes.has(payload?.type)) {
+        if (payload?.type === doorScheduleType || payload?.type === doorDueType || gasEventTypes.has(payload?.type)) {
           handleLegacy(this.service, kind, payload, packet).catch(() => { this.rejectedMessages++; });
         }
         return;
