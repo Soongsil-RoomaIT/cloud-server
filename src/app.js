@@ -4,7 +4,7 @@ const path = require('node:path');
 const fs = require('node:fs');
 const {bearer}=require('./auth');
 const { ZodError } = require('zod');
-const { listRecommendations, actOnRecommendation } = require('./recommendations');
+const { listRecommendations, actOnRecommendation, windowRecommendation } = require('./recommendations');
 const { ranges } = require('./store');
 const { ApiError } = require('./validation');
 
@@ -40,6 +40,7 @@ function createApp(service, config) {
   app.get('/api/outdoor', (req,res) => res.json(service.weather.outdoor()));
   app.get('/api/forecast', async (req,res) => res.json(await service.forecast()));
   app.get('/api/recommendations', async (req,res) => res.json(await listRecommendations(service)));
+  app.get('/api/recommendations/window', async (req,res) => res.json(await windowRecommendation(service)));
   for (const action of ['apply', 'reject', 'revert']) {
     app.post('/api/recommendations/:id/' + action, async (req,res) =>
       res.json(await actOnRecommendation(service, req.params.id, action)));

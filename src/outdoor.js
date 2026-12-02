@@ -82,6 +82,10 @@ function outdoorReport(data, publishedAt, air, now = Date.now()) {
     Object.assign(slot(Date.parse(row.time)), {temp:row.temp, humidity:row.humidity});
   }
   for (const row of air.rows) Object.assign(slot(row.ms), {pm25:row.pm25, pm10:row.pm10});
+  // The current hour can show the latest measurement until AirKorea publishes its new row.
+  if (latestAir && latestAir.ms < currentHour && now - latestAir.ms <= 3 * HOUR) {
+    Object.assign(slot(currentHour), { pm25: latestAir.pm25, pm10: latestAir.pm10 });
+  }
   const current = {...empty()};
   // Prefer this hour, then the last available past weather for a cached card.
   const weatherRow = [...slots.entries()].filter(([ms,r]) => ms <= currentHour && r.temp != null)

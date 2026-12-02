@@ -9,6 +9,7 @@ const { attachRealtime } = require('./realtime');
 const {createAuthenticator}=require('./auth');
 const {NotificationBridge}=require('./notification-bridge');
 const { createForecastRunner } = require('./forecast');
+const { createWindowModelRunner } = require('./window-model');
 
 async function start(overrides = {}) {
   const config = { ...readConfig(), ...overrides };
@@ -16,6 +17,7 @@ async function start(overrides = {}) {
   const store = overrides.store || (config.databaseUrl ? new PostgresStore(config.databaseUrl) : new MemoryStore());
   const weather = new WeatherService(config);
   const service = new RoomService(store, config, weather);
+  service.windowModel = createWindowModelRunner(config.windowModelPath, config.windowPython);
   service.auth=overrides.auth || await createAuthenticator(config);
   await service.init(); await weather.refresh();
   const app = createApp(service, config), server = http.createServer(app);

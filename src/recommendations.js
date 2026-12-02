@@ -1,6 +1,45 @@
 const { ApiError, settings } = require('./validation');
 const { ruleKeys } = require('./automation');
 
+function windowInputAvailable(service, device) {
+  const { edge, confirmedDevices, gasState } = service.state;
+  return edge.online && confirmedDevices.includes(device.id) &&
+    ['OPEN', 'CLOSED'].includes(device.state) && service.latest?.gasDetected === false && !gasState?.detected;
+}
+
+async function windowRecommendation(service, now = Date.now()) {
+  if (!service.windowModel) return null;
+  await service.tail;
+  const window = service.device('window-1');
+  if (!windowInputAvailable(service, window)) return null;
+  const windowState = window.state;
+  const windowUpdatedAt = window.updatedAt;
+
+  const forecast = service.weather.current(now);
+  if (forecast.stale || !forecast.weather.length) return null;
+  const air = service.weather.airQuality(now);
+  const { measuredAt, temperature, humidity, gasDetected } = service.latest;
+  const openedAt = Date.parse(service.state.ventilationOpenedAt);
+
+  let result;
+  try {
+    result = await service.windowModel({
+      asOf: new Date(now).toISOString(),
+      indoor: { measuredAt, temperature, humidity, gasDetected },
+      outdoor: { stale: false, hourly: forecast.weather, pm25: air?.pm25, pm10: air?.pm10 },
+      window: { state: windowState, ventilationHold: now - openedAt < 30 * 60 * 1000 },
+    });
+  } catch {
+    throw new ApiError(503, '창문 개폐 모델을 실행할 수 없습니다.');
+  }
+  if (!result || !['RAIN_FORECAST', 'WINDOW_MODEL_RECOMMENDATION', 'RULE_CONFLICT'].includes(result.reason)) return null;
+
+  await service.tail;
+  const current = service.device(window.id);
+  if (!windowInputAvailable(service, current) || current.state !== windowState || current.updatedAt !== windowUpdatedAt) return null;
+  return { deviceId: window.id, ...result };
+}
+
 function listRecommendations(service) {
   return service.tail.then(() => service.store.listRecommendations());
 }
@@ -47,4 +86,4 @@ function actOnRecommendation(service, id, action) {
   });
 }
 
-module.exports = { listRecommendations, actOnRecommendation };
+module.exports = { listRecommendations, actOnRecommendation, windowRecommendation };
